@@ -5,11 +5,6 @@ const supabaseAnonKey = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYm
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
-
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
 export type Board = {
   id: string;
   name: string;
@@ -44,4 +39,3 @@ export type Card = {
   english: string;
   sort_order: number;
 };
- 
