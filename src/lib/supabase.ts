@@ -1,6 +1,5 @@
-VITE_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2emFycmNoc3JhcmRscnh2bXdqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODM4OTgsImV4cCI6MjExMTk1OTg5OH0.1J7hHBdFJwogZdOUADm20uymwogm7DJ680lApsro9W8import { createClient } from '@supabase/supabase-js';
-VITE_SUPABASE_URL=https://kvzarrchsrardlrxvmwj.supabase.co
-
+VITE_SUPABASE_URL="https://kvzarrchsrardlrxvmwj.supabase.co";
+VITE_SUPABASE_ANON_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt2emFycmNoc3JhcmRscnh2bXdqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTYzODM4OTgsImV4cCI6MjExMTk1OTg5OH0.1J7hHBdFJwogZdOUADm20uymwogm7DJ680lApsro9W8import { createClient } from '@supabase/supabase-js'";
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string;
 
