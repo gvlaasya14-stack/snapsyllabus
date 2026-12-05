@@ -192,47 +192,60 @@ export default function StudyCards({
     }
     if (boardId === 'builtin-cbse' && gradeId === 'builtin-8' && subjectId === 'builtin-sst') {
       setChapters([BUILTIN_CHAPTER]);
+            .then(({ data }) => {
+        setChapters((data ?? []).map((c) => ({ id: c.id, label: c.title })));
+      });
+  }, [boardId, gradeId, subjectId]);
+
+  const loadChapterCards = useCallback((id: string) => {
+    if (id === 'builtin-ch1') {
+      setCards(BUILTIN_CARDS);
+      setIndex(0);
+      setLoading(false);
       return;
     }
+    setLoading(true);
     supabase
-      .from('chapters')
-      .select('id, title')
-      .eq('board_id', boardId)
-      .eq('grade_id', gradeId)
-      .eq('subject_id', subjectId)
-      .order('title')
+      .from('cards')
+      .select('*')
+      .eq('chapter_id', id)
+      .order('sort_order')
       .then(({ data }) => {
-
-
-  const current = cards[index];
-  const body = current ? (lang === 'tenglish' ? current.tenglish : current.english) : '';
-  const badgeClass = current
-    ? (CATEGORY_STYLES[current.category] ?? CATEGORY_STYLES['60-Word Summary'])
-    : '';
-
-  const goNext = useCallback(() => {
-    setIndex((i) => {
-      if (i < cards.length - 1) {
-        setSlide('right');
-        return i + 1;
-      }
-      return i;
-    });
-  }, [cards.length]);
-
-  const goPrev = useCallback(() => {
-    setIndex((i) => {
-      if (i > 0) {
-        setSlide('left');
-        return i - 1;
-      }
-      return i;
-    });
+        setCards(data ?? []);
+        setIndex(0);
+        setLoading(false);
+      });
   }, []);
 
   useEffect(() => {
-    if (slide !== 'none') {
-      const t = setTimeout(() => setSlide('none'), 240);
+    if (chapter && chapter.id !== 'builtin-ch1') {
+      setBoardId(chapter.board_id);
+      setGradeId(chapter.grade_id);
+      setSubjectId(chapter.subject_id);
+      setChapterId(chapter.id);
+      loadChapterCards(chapter.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chapter?.id]);
+
+  const selectChapter = (id: string) => {
+    setChapterId(id);
+    if (!id) {
+      setCards([]);
+      setIndex(0);
+      onChapterChange(null, 'Pick a chapter to start');
+      return;
+    }
+    const meta = chapters.find((c) => c.id === id);
+    onChapterChange(
+      { id, board_id: boardId, grade_id: gradeId, subject_id: subjectId, title: meta?.label ?? '' },
+      `${grades.find((g) => g.id === gradeId)?.label ?? ''} · ${
+        subjects.find((s) => s.id === subjectId)?.label ?? ''
+      } · ${meta?.label ?? ''}`,
+    );
+    loadChapterCards(id);
+  };
+
       return () => clearTimeout(t);
     }
   }, [slide]);
