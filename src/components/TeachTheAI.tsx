@@ -33,7 +33,16 @@ function getRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
+const DEFAULT_GEMINI_KEY = "PASTE_YOUR_PRIVATE_GEMINI_KEY_HERE";
+
 function loadKey(): string {
+  try {
+    return localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY;
+  } catch {
+    return DEFAULT_GEMINI_KEY;
+  }
+}
+
   try {
     return localStorage.getItem(GEMINI_KEY_STORAGE) ?? '';
   } catch {
