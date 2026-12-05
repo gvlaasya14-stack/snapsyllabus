@@ -1,6 +1,7 @@
 /*
 # Create SnapSyllabus curriculum tables (single-tenant, no auth)
-
+NEXT_PUBLIC_SUPABASE_URL=https://wpcwglyotondvdginzdf.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_gP3jOT_8OuHadrOWF8DVsw_-IiEGlaO
 1. New Tables
 - `boards`: education boards (CBSE, State Board, ICSE) with a unique slug.
 - `grade_levels`: class levels (Class 6 to Class 12) with a sort order.
