@@ -7,7 +7,7 @@ type Msg = { role: 'user' | 'ai'; text: string };
 const AI_NAME = 'Snappy';
 const GEMINI_KEY_STORAGE = 'snapsyllabus.geminiKey';
 const SPEAK_STORAGE = 'snapsyllabus.speakReplies';
-const DEFAULT_GEMINI_KEY = "PASTE_YOUR_PRIVATE_GEMINI_KEY_HERE";
+const DEFAULT_GEMINI_KEY = "AQ.Ab8RN6I1FhLWTCAvfSI4WntAVY63mr28Df-pSM2bhCS1Dz_hiQ";
 interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
