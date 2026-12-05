@@ -159,11 +159,11 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
 
     const endpoints = key.startsWith('AQ.')
       ? [
-          `${vertexBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
-          `${aiStudioBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
+          `${vertexBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
+          `${aiStudioBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
         ]
       : [
-          `${aiStudioBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
+          `${aiStudioBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
         ];
 
     let lastError = 'Could not reach the AI brain.';
