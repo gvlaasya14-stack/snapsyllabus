@@ -1,8 +1,9 @@
 import { createClient } from '@supabase/supabase-js';
 
 const projectRef = 'wpcwglyotondvdginzdf';
-const supabaseUrl = `https://${projectRef}.supabase.co`;
+const supabaseUrl = 'https://' + 'wpcwglyotondvdginzdf' + '.supabase.co';
 const supabaseAnonKey = 'sb_publishable_gP3jOT_8OuHadrOWF8DVsw_-IiEGlaO';
+
 
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey);
