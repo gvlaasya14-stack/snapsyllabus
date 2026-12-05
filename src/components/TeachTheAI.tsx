@@ -41,7 +41,7 @@ function loadKey(): string {
   }
 }
 
-function loadSpeakPref(): boolean {
+
 
 
 function loadSpeakPref(): boolean {
