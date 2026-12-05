@@ -8,7 +8,7 @@ import {
   Pencil,
   X,
 } from 'lucide-react';
-import StudyCards from '@/components/StudyCards';
+import { StudyCards }  from '@/components/StudyCards';
 import TeachTheAI from '@/components/TeachTheAI';
 import AddNotes from '@/components/AddNotes';
 import { type Chapter, supabase } from '@/lib/supabase';
