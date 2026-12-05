@@ -410,3 +410,4 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
     </div>
   );
 }
+ 
