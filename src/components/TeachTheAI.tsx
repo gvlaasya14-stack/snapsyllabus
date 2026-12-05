@@ -8,7 +8,6 @@ const AI_NAME = 'Snappy';
 const GEMINI_KEY_STORAGE = 'snapsyllabus.geminiKey';
 const SPEAK_STORAGE = 'snapsyllabus.speakReplies';
 const DEFAULT_GEMINI_KEY = "PASTE_YOUR_PRIVATE_GEMINI_KEY_HERE";
-
 interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
