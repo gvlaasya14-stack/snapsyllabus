@@ -166,8 +166,8 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
           `${aiStudioBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
         ]
       : [
-          `${aiStudioBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
-          `${aiStudioBase}/gemini-2.0-flash:generateContent?key=${encodedKey}`,
+          `${aiStudioBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
+          `${aiStudioBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
         ];
 
     let lastError = 'Could not reach the AI brain.';
