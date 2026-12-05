@@ -7,6 +7,7 @@ type Msg = { role: 'user' | 'ai'; text: string };
 const AI_NAME = 'Snappy';
 const GEMINI_KEY_STORAGE = 'snapsyllabus.geminiKey';
 const SPEAK_STORAGE = 'snapsyllabus.speakReplies';
+const DEFAULT_GEMINI_KEY = "PASTE_YOUR_PRIVATE_GEMINI_KEY_HERE";
 
 interface SpeechRecognitionLike {
   lang: string;
@@ -33,8 +34,6 @@ function getRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition ?? null;
 }
 
-const DEFAULT_GEMINI_KEY = "PASTE_YOUR_PRIVATE_GEMINI_KEY_HERE";
-
 function loadKey(): string {
   try {
     return localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY;
@@ -43,12 +42,8 @@ function loadKey(): string {
   }
 }
 
-  try {
-    return localStorage.getItem(GEMINI_KEY_STORAGE) ?? '';
-  } catch {
-    return '';
-  }
-}
+function loadSpeakPref(): boolean {
+
 
 function loadSpeakPref(): boolean {
   try {
