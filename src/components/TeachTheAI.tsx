@@ -152,30 +152,43 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
       generationConfig: { temperature: 0.7, maxOutputTokens: 400 },
     });
 
-    const url = `https://googleapis.com{encodeURIComponent(key)}`;
+    const host = 'googleapis.com';
+    const aiStudioBase = `https://generativelanguage.${host}/v1beta/models`;
+    const vertexBase = `https://aiplatform.${host}/v1/publishers/google/models`;
+    const encodedKey = encodeURIComponent(key);
 
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        return {
-          text: `Snappy hit an API error: ${data?.error?.message ?? `Error ${res.status}`}`,
-        };
+    const endpoints = key.startsWith('AQ.')
+      ? [
+          `${vertexBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
+          `${aiStudioBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
+        ]
+      : [
+          `${aiStudioBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
+        ];
+
+    let lastError = 'Could not reach the AI brain.';
+    for (const url of endpoints) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: payload,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          lastError = data?.error?.message ?? `Error ${res.status}`;
+          continue;
+        }
+        const text: string | undefined = data?.candidates?.[0]?.content?.parts
+          ?.map((p: { text?: string }) => p.text ?? '')
+          .join('');
+        if (text) return { text };
+      } catch {
+        lastError = 'Network hiccup — check your internet connection.';
       }
-      const text: string | undefined = data?.candidates?.[0]?.content?.parts
-        ?.map((p: { text?: string }) => p.text ?? '')
-        .join('');
-      if (text) return { text };
-      return { text: 'Snappy could not generate a reply. Try asking again!' };
-    } catch {
-      return {
-        text: 'Snappy hit a network hiccup — check your internet connection and try again.',
-      };
     }
+
+    return { text: `Snappy hit an API error: ${lastError}` };
   };
 
   const send = async (overrideText?: string) => {
@@ -240,7 +253,6 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Top bar */}
       <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
         <div className="flex items-center gap-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#00F0FF]/10">
@@ -282,19 +294,18 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
         </div>
       </div>
 
-      {/* API Key Drawer */}
       {showSettings && (
         <div className="rounded-2xl border border-[#00F0FF]/30 bg-white/[0.04] p-3.5">
           <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#00F0FF]">
             <KeyRound className="h-3.5 w-3.5" />
-            Google AI Studio Gemini API Key
+            Gemini API Key
           </div>
           <div className="flex gap-2">
             <input
               type="password"
               value={keyDraft}
               onChange={(e) => setKeyDraft(e.target.value)}
-              placeholder="Paste AIza... key here"
+              placeholder="Paste AQ. or AIza... key here"
               className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder:text-white/30 focus:border-[#00F0FF] focus:outline-none"
             />
             <button
@@ -308,7 +319,6 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
         </div>
       )}
 
-      {/* Chat Messages */}
       <div className="flex max-h-[52vh] min-h-[280px] flex-col gap-3 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.02] p-3.5">
         {messages.map((m, idx) => (
           <div
@@ -332,7 +342,6 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
 
       {error && <p className="text-xs text-red-400">{error}</p>}
 
-      {/* Input Row */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
