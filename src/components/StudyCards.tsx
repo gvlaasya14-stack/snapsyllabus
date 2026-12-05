@@ -74,3 +74,4 @@ const BUILTIN_CARDS: Card[] = [
   const [slide, setSlide] = useState<'none' | 'left' | 'right'>('none');
   const [loading, setLoading] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
+    
