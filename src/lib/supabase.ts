@@ -42,3 +42,4 @@ export type Card = {
   english: string;
   sort_order: number;
 };
+  
