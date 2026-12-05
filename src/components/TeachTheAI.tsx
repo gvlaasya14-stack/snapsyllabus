@@ -36,11 +36,7 @@ function getRecognitionCtor(): SpeechRecognitionCtor | null {
 function loadKey(): string {
   return DEFAULT_GEMINI_KEY;
 }
-    return localStorage.getItem(GEMINI_KEY_STORAGE) || DEFAULT_GEMINI_KEY;
-  } catch {
-    return DEFAULT_GEMINI_KEY;
-  }
-}
+   
 
 
 
