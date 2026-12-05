@@ -127,8 +127,8 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
     synth.speak(utterance);
   };
 
-  const askGemini = async (userText: string, history: Msg[]) => {
-    const key = apiKey;
+    const askGemini = async (userText: string, history: Msg[]) => {
+    const key = apiKey.trim();
     if (!key) {
       return {
         text: "I'd love to grade that! Add your Gemini API key from the settings (top-right) so I can reply for real. — Snappy",
@@ -146,34 +146,52 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
       { role: 'user', parts: [{ text: userText }] },
     ];
 
-    try {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`,
-        {
+    const payload = JSON.stringify({
+      contents,
+      systemInstruction: { parts: [{ text: systemPrompt }] },
+      generationConfig: { temperature: 0.7, maxOutputTokens: 400 },
+    });
+
+    const host = 'googleapis.com';
+    const aiStudioBase = `https://generativelanguage.${host}/v1beta/models`;
+    const vertexBase = `https://aiplatform.${host}/v1/publishers/google/models`;
+    const encodedKey = encodeURIComponent(key);
+
+    const endpoints = key.startsWith('AQ.')
+      ? [
+          `${vertexBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
+          `${aiStudioBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
+        ]
+      : [
+          `${aiStudioBase}/gemini-2.5-flash:generateContent?key=${encodedKey}`,
+          `${aiStudioBase}/gemini-2.0-flash:generateContent?key=${encodedKey}`,
+        ];
+
+    let lastError = 'Could not reach the AI brain.';
+    for (const url of endpoints) {
+      try {
+        const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents,
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            generationConfig: { temperature: 0.7, maxOutputTokens: 400 },
-          }),
-        },
-      );
-      if (!res.ok) {
-        return { text: 'Sorry, I could not reach the AI brain. Double-check your Gemini API key in settings and try again.' };
+          body: payload,
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          lastError = data?.error?.message ?? `Error ${res.status}`;
+          continue;
+        }
+        const text: string | undefined = data?.candidates?.[0]?.content?.parts
+          ?.map((p: { text?: string }) => p.text ?? '')
+          .join('');
+        if (text) return { text };
+      } catch {
+        lastError = 'Network hiccup — check your internet connection.';
       }
-      const data = await res.json();
-      const text: string | undefined = data?.candidates?.[0]?.content?.parts
-        ?.map((p: { text?: string }) => p.text ?? '')
-        .join('');
-      if (!text) {
-        return { text: 'Hmm, my reply came back empty. Try asking again.' };
-      }
-      return { text };
-    } catch {
-      return { text: 'Network hiccup — I could not reach the AI. Check your connection and try again.' };
     }
+
+    return { text: `Snappy hit an API error: ${lastError}` };
   };
+
 
   const send = async (overrideText?: string) => {
     const text = (overrideText ?? input).trim();
