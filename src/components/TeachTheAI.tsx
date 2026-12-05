@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { KeyRound, Mic, Send, Settings2, Sparkles, Volume2, VolumeX } from 'lucide-react';
-import { supabase } from '@/lib/supabase';
 
 type Msg = { role: 'user' | 'ai'; text: string };
 
 const AI_NAME = 'Snappy';
 const GEMINI_KEY_STORAGE = 'snapsyllabus.geminiKey';
 const SPEAK_STORAGE = 'snapsyllabus.speakReplies';
-const DEFAULT_GEMINI_KEY = "AQ.Ab8RN6I1FhLWTCAvfSI4WntAVY63mr28Df-pSM2bhCS1Dz_hiQ";
+
 interface SpeechRecognitionLike {
   lang: string;
   continuous: boolean;
@@ -34,12 +33,14 @@ function getRecognitionCtor(): SpeechRecognitionCtor | null {
 }
 
 function loadKey(): string {
-  return DEFAULT_GEMINI_KEY;
+  try {
+    const saved = localStorage.getItem(GEMINI_KEY_STORAGE);
+    if (saved) return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) ?? '';
 }
-   
-
-
-
 
 function loadSpeakPref(): boolean {
   try {
@@ -87,9 +88,10 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
   }, []);
 
   const saveKey = () => {
-    setApiKey(keyDraft.trim());
+    const cleaned = keyDraft.trim();
+    setApiKey(cleaned);
     try {
-      localStorage.setItem(GEMINI_KEY_STORAGE, keyDraft.trim());
+      localStorage.setItem(GEMINI_KEY_STORAGE, cleaned);
     } catch {
       // storage unavailable — keep in memory only
     }
@@ -126,17 +128,15 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
     utterance.onerror = () => setSpeaking(false);
     synth.speak(utterance);
   };
-
-    const askGemini = async (userText: string, history: Msg[]) => {
+  const askGemini = async (userText: string, history: Msg[]) => {
     const key = apiKey.trim();
     if (!key) {
       return {
-        text: "I'd love to grade that! Add your Gemini API key from the settings (top-right) so I can reply for real. — Snappy",
+        text: "I'd love to grade that! Tap the settings gear icon at the top-right and paste your Gemini API key so I can reply for real. — Snappy",
       };
     }
 
-    const chapterTitle = chapterLabel;
-    const systemPrompt = `You are ${AI_NAME}, a confused classmate in a study app called SnapSyllabus. The student is teaching you the chapter "${chapterTitle}". Reply in the same language style the student used (English, Tenglish/Telugu-English mix, or Hinglish). Stay in character as a curious classmate: ask exactly 2 simple follow-up questions about parts you didn't understand, then give a score out of 10 and list any textbook points the student missed. Keep it short and friendly — replies are also read aloud, so avoid markdown symbols and long lists.`;
+    const systemPrompt = `You are ${AI_NAME}, a confused classmate in a study app called SnapSyllabus. The student is teaching you the chapter "${chapterLabel}". Reply in the same language style the student used (English, Tenglish/Telugu-English mix, or Hinglish). Stay in character as a curious classmate: ask exactly 2 simple follow-up questions about parts you didn't understand, then give a score out of 10 and list any textbook points the student missed. Keep it short and friendly — replies are also read aloud, so avoid markdown symbols and long lists.`;
 
     const contents = [
       ...history.map((m) => ({
@@ -152,46 +152,31 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
       generationConfig: { temperature: 0.7, maxOutputTokens: 400 },
     });
 
-    const host = 'googleapis.com';
-    const aiStudioBase = `https://generativelanguage.${host}/v1beta/models`;
-    const vertexBase = `https://aiplatform.${host}/v1/publishers/google/models`;
-    const encodedKey = encodeURIComponent(key);
+    const url = `https://googleapis.com{encodeURIComponent(key)}`;
 
-    const endpoints = key.startsWith('AQ.')
-      ? [
-          `${vertexBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
-          `${aiStudioBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
-        ]
-      : [
-          `${aiStudioBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
-          `${aiStudioBase}/gemini-3.5-flash-lite:generateContent?key=${encodedKey}`,
-        ];
-
-    let lastError = 'Could not reach the AI brain.';
-    for (const url of endpoints) {
-      try {
-        const res = await fetch(url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload,
-        });
-        const data = await res.json();
-        if (!res.ok) {
-          lastError = data?.error?.message ?? `Error ${res.status}`;
-          continue;
-        }
-        const text: string | undefined = data?.candidates?.[0]?.content?.parts
-          ?.map((p: { text?: string }) => p.text ?? '')
-          .join('');
-        if (text) return { text };
-      } catch {
-        lastError = 'Network hiccup — check your internet connection.';
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: payload,
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return {
+          text: `Snappy hit an API error: ${data?.error?.message ?? `Error ${res.status}`}`,
+        };
       }
+      const text: string | undefined = data?.candidates?.[0]?.content?.parts
+        ?.map((p: { text?: string }) => p.text ?? '')
+        .join('');
+      if (text) return { text };
+      return { text: 'Snappy could not generate a reply. Try asking again!' };
+    } catch {
+      return {
+        text: 'Snappy hit a network hiccup — check your internet connection and try again.',
+      };
     }
-
-    return { text: `Snappy hit an API error: ${lastError}` };
   };
-
 
   const send = async (overrideText?: string) => {
     const text = (overrideText ?? input).trim();
@@ -239,87 +224,107 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
     recognition.onerror = () => {
       setListening(false);
       recognitionRef.current = null;
-      setError('Voice input failed. Check microphone permission and try again.');
+      setError('Voice input failed. Please type your explanation or try again.');
     };
     recognition.onend = () => {
-      recognitionRef.current = null;
       setListening(false);
-      const text = finalText.trim();
-      if (text) sendRef.current(text);
+      recognitionRef.current = null;
+      const spoken = finalText.trim();
+      if (spoken) sendRef.current(spoken);
     };
 
     recognitionRef.current = recognition;
-    setError('');
     setListening(true);
     recognition.start();
   };
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2 text-xs text-white/50">
-          <Sparkles className="h-4 w-4 text-[#00F0FF]" />
-          Chapter: <span className="text-white/80">{chapterLabel}</span>
-        </div>
+      {/* Top bar */}
+      <div className="flex items-center justify-between rounded-2xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5">
         <div className="flex items-center gap-2">
+          <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#00F0FF]/10">
+            <Sparkles className="h-4 w-4 text-[#00F0FF]" />
+          </span>
+          <div>
+            <p className="text-xs font-semibold text-white">
+              {AI_NAME} {speaking ? '· Speaking…' : ''}
+            </p>
+            <p className="text-[11px] text-white/50">Teach &amp; get scored out of 10</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-1.5">
           <button
+            type="button"
             onClick={toggleSpeak}
-            className={`flex h-9 w-9 items-center justify-center rounded-full border transition-colors ${
-              speakOn
-                ? 'border-[#00F0FF]/40 bg-[#00F0FF]/10 text-[#00F0FF]'
-                : 'border-white/10 text-white/60'
-            }`}
-            aria-label={speakOn ? 'Turn AI voice off' : 'Turn AI voice on'}
+            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-white/60 transition-colors hover:text-[#00F0FF]"
+            aria-label={speakOn ? 'Mute voice' : 'Unmute voice'}
           >
             {speakOn ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
           </button>
+
           <button
-            onClick={() => { setShowSettings(true); setKeyDraft(apiKey); }}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 text-white/60 transition-colors hover:text-[#00F0FF]"
-            aria-label="Gemini API key settings"
+            type="button"
+            onClick={() => {
+              setKeyDraft(apiKey);
+              setShowSettings((s) => !s);
+            }}
+            className={`flex h-8 w-8 items-center justify-center rounded-xl border transition-colors ${
+              apiKey
+                ? 'border-white/10 text-white/60 hover:text-[#00F0FF]'
+                : 'border-[#00F0FF]/40 bg-[#00F0FF]/10 text-[#00F0FF]'
+            }`}
+            aria-label="API Key Settings"
           >
             <Settings2 className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      {!apiKey && (
-        <button
-          onClick={() => setShowSettings(true)}
-          className="flex items-center gap-2 rounded-xl border border-[#00F0FF]/30 bg-[#00F0FF]/5 px-3 py-2 text-left text-xs text-[#00F0FF]"
-        >
-          <KeyRound className="h-4 w-4 shrink-0" />
-          Add a Gemini API key so Snappy can reply and score you out of 10.
-        </button>
+      {/* API Key Drawer */}
+      {showSettings && (
+        <div className="rounded-2xl border border-[#00F0FF]/30 bg-white/[0.04] p-3.5">
+          <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-[#00F0FF]">
+            <KeyRound className="h-3.5 w-3.5" />
+            Google AI Studio Gemini API Key
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="password"
+              value={keyDraft}
+              onChange={(e) => setKeyDraft(e.target.value)}
+              placeholder="Paste AIza... key here"
+              className="min-w-0 flex-1 rounded-xl border border-white/10 bg-[#0A0A0A] px-3 py-2 text-xs text-white placeholder:text-white/30 focus:border-[#00F0FF] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={saveKey}
+              className="rounded-xl bg-[#00F0FF] px-3.5 py-2 text-xs font-semibold text-black"
+            >
+              Save
+            </button>
+          </div>
+        </div>
       )}
 
-      <div className="card-surface flex max-h-[60vh] min-h-[24rem] flex-col gap-3 overflow-y-auto p-4 no-scrollbar">
-        {messages.map((m, i) => (
-          <div key={i} className="flex max-w-[85%] flex-col gap-1">
-            {m.role === 'ai' && (
-              <span className="flex items-center gap-1 text-[11px] font-semibold text-[#00F0FF]">
-                <Sparkles className="h-3 w-3" /> {AI_NAME}
-              </span>
-            )}
-            <div
-              className={`rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
-                m.role === 'user'
-                  ? 'self-end bg-[#00F0FF] text-[#0A0A0A]'
-                  : 'bg-white/5 text-white/90'
-              }`}
-            >
-              {m.text}
-            </div>
+      {/* Chat Messages */}
+      <div className="flex max-h-[52vh] min-h-[280px] flex-col gap-3 overflow-y-auto rounded-2xl border border-white/10 bg-white/[0.02] p-3.5">
+        {messages.map((m, idx) => (
+          <div
+            key={idx}
+            className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+              m.role === 'user'
+                ? 'self-end bg-[#00F0FF] font-medium text-black'
+                : 'self-start border border-white/10 bg-white/[0.05] text-white/90'
+            }`}
+          >
+            {m.text}
           </div>
         ))}
         {thinking && (
-          <div className="self-start rounded-2xl bg-white/5 px-3.5 py-2.5 text-sm text-white/50">
-            Thinking…
-          </div>
-        )}
-        {speaking && (
-          <div className="self-start flex items-center gap-1.5 rounded-full bg-[#00F0FF]/10 px-3 py-1 text-[11px] text-[#00F0FF]">
-            <Volume2 className="h-3 w-3 animate-pulse" /> {AI_NAME} is speaking — tap the mic to answer
+          <div className="self-start rounded-2xl border border-white/10 bg-white/[0.05] px-3.5 py-2 text-xs text-white/50">
+            {AI_NAME} is thinking…
           </div>
         )}
         <div ref={bottomRef} />
@@ -327,87 +332,46 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
 
       {error && <p className="text-xs text-red-400">{error}</p>}
 
-      <div className="flex items-center gap-2">
-        <input
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') void send();
-          }}
-          placeholder={listening ? 'Listening… speak now' : 'Explain the chapter in your own words…'}
-          className="field-input flex-1"
-        />
+      {/* Input Row */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void send();
+        }}
+        className="flex items-center gap-2"
+      >
         {voiceSupported && (
           <button
-            onClick={() => (listening ? stopListening() : startListening())}
-            disabled={thinking}
-            className={`flex h-[46px] w-[46px] flex-none items-center justify-center rounded-xl transition-colors disabled:opacity-40 ${
+            type="button"
+            onClick={listening ? stopListening : startListening}
+            className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border transition-colors ${
               listening
-                ? 'animate-pulse bg-red-500/90 text-white'
-                : 'bg-[#00F0FF]/15 text-[#00F0FF] ring-1 ring-[#00F0FF]/40'
+                ? 'border-red-500 bg-red-500/20 text-red-400'
+                : 'border-white/10 bg-white/5 text-white/70 hover:text-[#00F0FF]'
             }`}
-            aria-label={listening ? 'Stop and send' : 'Speak your answer'}
+            aria-label={listening ? 'Stop recording' : 'Start voice input'}
           >
-            <Mic className="h-5 w-5" />
+            <Mic className="h-4 w-4" />
           </button>
         )}
+
+        <input
+          type="text"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder="Explain the chapter to Snappy…"
+          className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-sm text-white placeholder:text-white/40 focus:border-[#00F0FF] focus:outline-none"
+        />
+
         <button
-          onClick={() => void send()}
-          disabled={thinking || !input.trim()}
-          className="btn-cyan h-[46px] w-[46px] flex-none rounded-xl p-0"
+          type="submit"
+          disabled={!input.trim() || thinking}
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00F0FF] text-black transition-opacity disabled:opacity-40"
           aria-label="Send"
         >
           <Send className="h-4 w-4" />
         </button>
-      </div>
-
-      {voiceSupported && (
-        <p className="text-center text-[11px] text-white/40">
-          {listening
-            ? `${AI_NAME} is listening — tap the mic again to stop and send.`
-            : speakOn
-              ? `Tap the mic to speak — ${AI_NAME} replies out loud.`
-              : `Voice replies are off — tap the speaker to hear ${AI_NAME}.`}
-        </p>
-      )}
-
-      {showSettings && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setShowSettings(false)}
-        >
-          <div
-            className="card-surface w-full max-w-md p-5"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-base font-semibold">Gemini API Key</h2>
-              <button
-                onClick={() => setShowSettings(false)}
-                className="text-white/50"
-                aria-label="Close"
-              >
-                ✕
-              </button>
-            </div>
-            <p className="mb-3 text-xs leading-relaxed text-white/60">
-              Paste your Google Gemini API key. It stays on this device only and is used
-              directly by the app to power the chat replies and your score.
-            </p>
-            <input
-              value={keyDraft}
-              onChange={(e) => setKeyDraft(e.target.value)}
-              placeholder="AIza…"
-              className="field-input mb-3"
-              type="password"
-            />
-            <button onClick={saveKey} className="btn-cyan w-full">
-              Save key
-            </button>
-          </div>
-        </div>
-      )}
+      </form>
     </div>
   );
 }
-  
