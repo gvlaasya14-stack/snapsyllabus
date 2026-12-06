@@ -42,8 +42,6 @@ function loadKey(): string {
   return (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) ?? '';
 }
 
-}
-
 function loadSpeakPref(): boolean {
   try {
     return localStorage.getItem(SPEAK_STORAGE) !== 'off';
@@ -386,4 +384,3 @@ export default function TeachTheAI({ chapterLabel }: { chapterLabel: string }) {
     </div>
   );
 }
- 
