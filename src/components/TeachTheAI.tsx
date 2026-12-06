@@ -39,7 +39,7 @@ function loadKey(): string {
   } catch {
     // ignore storage errors
   }
-  return (import.meta.env.VITEGEMINIAPIKEY as string | undefined) ?? '';
+  return (import.meta.env.VITE_GEMINI_API_KEY as string | undefined) ?? '';
 }
 
 function loadSpeakPref(): boolean {
